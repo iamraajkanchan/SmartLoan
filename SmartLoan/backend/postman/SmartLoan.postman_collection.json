@@ -1,0 +1,467 @@
+{
+  "info": {
+    "name": "SmartLoan API",
+    "description": "Full loan lifecycle: register -> login -> apply -> approve -> repay -> admin dashboard",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "borrower_token",
+      "value": ""
+    },
+    {
+      "key": "admin_token",
+      "value": ""
+    },
+    {
+      "key": "loan_id",
+      "value": ""
+    },
+    {
+      "key": "emi_id",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Register Admin",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Admin User\",\n  \"email\": \"admin@smartloan.com\",\n  \"password\": \"AdminPass123\",\n  \"role\": \"ADMIN\"\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/api/auth/register",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "auth",
+            "register"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+              "pm.test('Response has token', () => {",
+              "  const json = pm.response.json();",
+              "  pm.expect(json.data.token).to.be.a('string');",
+              "  pm.environment.set('admin_token', json.data.token);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Register Borrower",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Riya Sharma\",\n  \"email\": \"riya@smartloan.com\",\n  \"password\": \"BorrowerPass123\",\n  \"role\": \"BORROWER\"\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/api/auth/register",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "auth",
+            "register"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+              "pm.test('Response has token and role BORROWER', () => {",
+              "  const json = pm.response.json();",
+              "  pm.expect(json.data.token).to.be.a('string');",
+              "  pm.expect(json.data.role).to.eql('BORROWER');",
+              "  pm.environment.set('borrower_token', json.data.token);",
+              "});",
+              "if (pm.response.json().data.refreshToken) { pm.environment.set('borrower_refresh_token', pm.response.json().data.refreshToken); }"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Login Borrower (re-auth flow)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"riya@smartloan.com\",\n  \"password\": \"BorrowerPass123\"\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/api/auth/login",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "auth",
+            "login"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+              "pm.test('Token refreshed and saved', () => {",
+              "  const json = pm.response.json();",
+              "  pm.expect(json.data.token).to.be.a('string');",
+              "  pm.environment.set('borrower_token', json.data.token);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "3b. Refresh Borrower Token",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"refreshToken\": \"{{borrower_refresh_token}}\"\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/api/auth/refresh",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "auth",
+            "refresh"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+              "pm.test('New token pair issued', () => {",
+              "  const json = pm.response.json();",
+              "  pm.expect(json.data.token).to.be.a('string');",
+              "  pm.expect(json.data.refreshToken).to.be.a('string');",
+              "  pm.environment.set('borrower_token', json.data.token);",
+              "  pm.environment.set('borrower_refresh_token', json.data.refreshToken);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Apply for Loan",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{borrower_token}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"amount\": 50000,\n  \"interestRate\": 12.5,\n  \"tenureMonths\": 6\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/api/loans/apply",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "loans",
+            "apply"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+              "pm.test('Loan created with PENDING status', () => {",
+              "  const json = pm.response.json();",
+              "  pm.expect(json.data.status).to.eql('PENDING');",
+              "  pm.expect(json.data.id).to.be.a('number');",
+              "  pm.environment.set('loan_id', json.data.id);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. Approve Loan (Admin only)",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{admin_token}}"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/loans/{{loan_id}}/approve",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "loans",
+            "{{loan_id}}",
+            "approve"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+              "pm.test('Loan is now ACTIVE', () => {",
+              "  const json = pm.response.json();",
+              "  pm.expect(json.data.status).to.eql('ACTIVE');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "6. Approve Loan as Borrower (should fail - role guard test)",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{borrower_token}}"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/loans/{{loan_id}}/approve",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "loans",
+            "{{loan_id}}",
+            "approve"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status is 403 Forbidden - role guard works', () => pm.response.to.have.status(403));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "7. My Loans (Borrower)",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{borrower_token}}"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/loans/mine",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "loans",
+            "mine"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+              "pm.test('Response is an array with at least 1 loan', () => {",
+              "  const json = pm.response.json();",
+              "  pm.expect(json.data).to.be.an('array');",
+              "  pm.expect(json.data.length).to.be.above(0);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "8. Admin Dashboard",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{admin_token}}"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/admin/dashboard",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "admin",
+            "dashboard"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+              "pm.test('Dashboard schema is correct', () => {",
+              "  const json = pm.response.json();",
+              "  pm.expect(json.data).to.have.property('totalUsers');",
+              "  pm.expect(json.data).to.have.property('totalLoans');",
+              "  pm.expect(json.data).to.have.property('activeLoans');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "9. Trigger EMI Scheduler Job (Admin)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{admin_token}}"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/scheduler/run-emi",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "scheduler",
+            "run-emi"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "10. Rate Limit Stress Test (hit repeatedly to trigger 429)",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{borrower_token}}"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/loans/mine",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "loans",
+            "mine"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Either succeeds (200) or is rate-limited (429)', () => {",
+              "  pm.expect([200, 429]).to.include(pm.response.code);",
+              "});"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,27 @@
+# Local/dev profile — active by default (spring.profiles.active defaults to "dev").
+# H2 in-memory DB, schema auto-created by Hibernate, no Flyway needed, console enabled.
+
+spring:
+  datasource:
+    url: jdbc:h2:mem:smartloan;DB_CLOSE_DELAY=-1
+    username: sa
+    password: ""
+    driver-class-name: org.h2.Driver
+
+  jpa:
+    hibernate:
+      ddl-auto: update
+    database-platform: org.hibernate.dialect.H2Dialect
+
+  h2:
+    console:
+      enabled: true
+      path: /h2-console
+
+  flyway:
+    enabled: false
+
+jwt:
+  # Dev-only fallback secret so `mvn spring-boot:run` works with zero setup.
+  # NEVER reuse this value anywhere real — prod profile has no fallback at all.
+  secret: ${JWT_SECRET:dev-only-insecure-secret-change-before-deploying-32chars}
